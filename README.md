@@ -37,6 +37,9 @@ uvicorn app.main:app --reload
    ```
 2. 在本機安全取得區網 MQTT 密碼：
    ```bash
+   # 若機身沒有 Wi-Fi 密碼貼紙，需先安裝 libdyson-rest 透過 MyDyson OTP 登入取得
+   pip install libdyson-rest
+
    python scripts/get_dyson_credentials.py
    ```
 3. 將 `DATA_SOURCE=mqtt`、`DYSON_IP`、`DYSON_SERIAL`、`DYSON_MQTT_PASSWORD` 填入 `.env` 後重新啟動服務。

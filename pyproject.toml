@@ -19,6 +19,9 @@ dev = [
     "pytest>=8.3.0",
     "httpx>=0.27.0",
 ]
+credentials = [
+    "libdyson-rest",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
