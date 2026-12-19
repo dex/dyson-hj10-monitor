@@ -17,13 +17,13 @@ import sys
 
 
 def from_wifi_sticker() -> None:
-    wifi_pwd = getpass.getpass("請輸入機身/說明書上的 8 碼 Product Wi-Fi Password（輸入不會顯示）: ").strip()
+    wifi_pwd = getpass.getpass("Enter the 8-char Product Wi-Fi Password from the sticker (hidden): ").strip()
     if not wifi_pwd:
-        print("未輸入密碼，已取消。")
+        print("No password entered; cancelled.")
         return
     digest = hashlib.sha512(wifi_pwd.encode("utf-8")).digest()
     mqtt_pwd = base64.b64encode(digest).decode("utf-8")
-    print("\n已計算出區網 MQTT 密碼，請將以下這行貼到專案的 .env 檔案中：")
+    print("\nComputed local MQTT password. Add this line to your .env file:")
     print(f"DYSON_MQTT_PASSWORD={mqtt_pwd}")
 
 
@@ -31,19 +31,19 @@ def from_mydyson_cloud() -> None:
     try:
         from libdyson_rest import DysonClient  # type: ignore[import-not-found]
     except ImportError:
-        print("尚未安裝 `libdyson-rest`，請先執行：")
+        print("`libdyson-rest` is not installed. Install it first:")
         print("  .venv/bin/pip install libdyson-rest")
-        print("安裝完成後再重新執行本腳本。")
+        print("Then re-run this script.")
         return
 
-    email = input("請輸入 MyDyson 帳號 Email: ").strip()
-    country = input("請輸入國家代碼（台灣請直接按 Enter 使用 TW）: ").strip().upper() or "TW"
-    password = getpass.getpass("請輸入 MyDyson 密碼（輸入不會顯示）: ")
+    email = input("Enter your MyDyson account email: ").strip()
+    country = input("Enter country code (press Enter for US, e.g. US/TW/GB): ").strip().upper() or "US"
+    password = getpass.getpass("Enter your MyDyson password (hidden): ")
 
     with DysonClient(country=country) as client:
         challenge = client.begin_login(email=email)
-        print("已寄出一次性驗證碼（OTP）到你的信箱。")
-        otp_code = input("請輸入信箱收到的 OTP 驗證碼: ").strip()
+        print("A one-time verification code (OTP) has been sent to your email.")
+        otp_code = input("Enter the OTP code from your email: ").strip()
         client.complete_login(
             challenge_id=str(challenge.challenge_id),
             otp_code=otp_code,
@@ -52,17 +52,17 @@ def from_mydyson_cloud() -> None:
         )
         devices = client.get_devices()
         if not devices:
-            print("此帳號下找不到任何 Dyson 裝置。")
+            print("No Dyson devices found on this account.")
             return
-        print("\n成功取得裝置區網憑證（請複製到 .env，切勿分享或 commit）：")
+        print("\nLocal MQTT credentials retrieved (copy into .env; do not share or commit):")
         for dev in devices:
             print("-" * 50)
-            print(f"名稱: {dev.name} ({dev.model})")
+            print(f"Name: {dev.name} ({dev.model})")
             serial = dev.serial_number
             mqtt_cfg = dev.connected_configuration.mqtt if dev.connected_configuration else None
             if not mqtt_cfg:
                 print(f"DYSON_SERIAL={serial}")
-                print("（此裝置無區網 MQTT 設定）")
+                print("(This device has no local MQTT configuration)")
                 continue
             decrypted_pwd = client.decrypt_local_credentials(
                 mqtt_cfg.local_broker_credentials,
@@ -74,16 +74,16 @@ def from_mydyson_cloud() -> None:
 
 
 def main() -> None:
-    print("請選擇取得 Dyson HJ10 區網 MQTT 密碼的方式：")
-    print("  1) 我有機身/說明書上的 8 碼 Wi-Fi 密碼貼紙（離線計算）")
-    print("  2) 透過 MyDyson 帳號一次性 OTP 登入取得（新款無貼紙適用）")
-    choice = input("請輸入 1 或 2: ").strip()
+    print("Choose how to obtain your Dyson HJ10 local MQTT password:")
+    print("  1) Compute offline from the 8-char Product Wi-Fi Password sticker")
+    print("  2) Fetch via one-time MyDyson Cloud OTP login (for newer models without a sticker)")
+    choice = input("Enter 1 or 2: ").strip()
     if choice == "1":
         from_wifi_sticker()
     elif choice == "2":
         from_mydyson_cloud()
     else:
-        print("無效的選項。", file=sys.stderr)
+        print("Invalid selection.", file=sys.stderr)
         sys.exit(1)
 
 

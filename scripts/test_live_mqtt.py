@@ -18,7 +18,7 @@ from app.sources.mqtt import MqttDataSource
 
 def main() -> None:
     cfg = Settings.from_env(PROJECT_ROOT / ".env")
-    print(f"連線目標：{cfg.dyson_ip} (ProductType={cfg.dyson_product_type}, Serial={cfg.dyson_serial})")
+    print(f"Target: {cfg.dyson_ip} (ProductType={cfg.dyson_product_type}, Serial={cfg.dyson_serial})")
 
     source = MqttDataSource(
         host=cfg.dyson_ip,
@@ -32,12 +32,12 @@ def main() -> None:
 
     def on_snapshot(snap: DeviceSnapshot) -> None:
         if snap.connection_status != "online":
-            print(f"[狀態] {snap.connection_status}")
+            print(f"[status] {snap.connection_status}")
             return
         received.append(snap)
-        print("\n--- 收到真實裝置回報 ---")
-        print("解析結果:", json.dumps(snap.to_public_dict(), ensure_ascii=False, indent=2))
-        print("原始 Payload:", snap.raw_payload)
+        print("\n--- Received Live Device Telemetry ---")
+        print("Parsed:", json.dumps(snap.to_public_dict(), ensure_ascii=False, indent=2))
+        print("Raw Payload:", snap.raw_payload)
         if len(received) >= 2:
             done.set()
 
@@ -46,9 +46,9 @@ def main() -> None:
     source.stop()
 
     if not received:
-        print("\n未收到裝置回報，請確認 IP、Serial、MQTT 密碼或區網連線。")
+        print("\nNo telemetry received. Check DYSON_IP, DYSON_SERIAL, DYSON_MQTT_PASSWORD, and LAN connectivity.")
         sys.exit(1)
-    print(f"\n測試成功！共收到 {len(received)} 筆真實回報。")
+    print(f"\nSuccess! Received {len(received)} live telemetry messages.")
 
 
 if __name__ == "__main__":

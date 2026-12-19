@@ -81,7 +81,7 @@ def resolve_mdns_instance(instance: str, timeout: float = 2.0) -> str:
 
 def main() -> None:
     cidr = sys.argv[1] if len(sys.argv) > 1 else "192.168.1.0/24"
-    print(f"[1/2] 透過 mDNS (_dyson_mqtt._tcp) 搜尋 Dyson 裝置...")
+    print("[1/2] Searching for Dyson devices via mDNS (_dyson_mqtt._tcp)...")
     mdns_out = browse_mdns()
     if mdns_out:
         print(mdns_out)
@@ -91,18 +91,18 @@ def main() -> None:
                 if instance:
                     resolved = resolve_mdns_instance(instance)
                     if resolved:
-                        print(f"  => 解析結果 ({instance}): {resolved}")
+                        print(f"  => Resolved ({instance}): {resolved}")
     else:
-        print("（未在 mDNS 收到回應，改用 TCP 1883 掃描）")
+        print("(No mDNS response received; falling back to TCP port 1883 scan)")
 
-    print(f"\n[2/2] 掃描 {cidr} 開放 MQTT port 1883 的裝置...")
+    print(f"\n[2/2] Scanning {cidr} for hosts with MQTT port 1883 open...")
     hosts = scan_subnet(cidr)
     if hosts:
-        print("找到開放 port 1883 的裝置 IP：")
+        print("Found hosts with port 1883 open:")
         for ip in hosts:
             print(f"  - {ip}")
     else:
-        print("未找到開放 port 1883 的裝置。請確認電腦與 HJ10 在同一個 Wi-Fi 網段。")
+        print("No hosts with port 1883 open found. Ensure your machine and HJ10 are on the same Wi-Fi LAN.")
 
 
 if __name__ == "__main__":

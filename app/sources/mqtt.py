@@ -30,7 +30,7 @@ class MqttDataSource(DataSource):
     ) -> None:
         if not host or not serial or not password:
             raise ValueError(
-                "MQTT 模式必須在 .env 設定 DYSON_IP、DYSON_SERIAL 與 DYSON_MQTT_PASSWORD。"
+                "MQTT mode requires DYSON_IP, DYSON_SERIAL, and DYSON_MQTT_PASSWORD in .env."
             )
         self.host = host
         self.serial = serial

@@ -2,17 +2,15 @@
 
 A lightweight, read-only local web app for monitoring the **Dyson HushJet Purifier Compact (HJ10 / ProductType 897)** over LAN MQTT—no cloud dependency at runtime.
 
-在區域網路內即時觀測 Dyson HJ10 的空氣品質（PM2.5 / PM10）、運轉狀態、HEPA 與活性碳雙濾網壽命，並保存歷史趨勢。
-
 ![Dyson HJ10 Dashboard](docs/screenshot.png)
 
-## 功能特色
-- **即時狀態推送（SSE）**：低延遲顯示電源、自動／睡眠模式、風速檔位、PM2.5 / PM10 與連線狀態。
-- **雙濾網壽命與警戒提醒**：獨立呈現 HEPA 與活性碳濾網壽命（低於 20% 警示），PM2.5 超過 35 µg/m³ 時卡片高亮警戒。
-- **歷史趨勢圖表**：以 SQLite（WAL 模式）節流儲存數據，支援 `1 小時`、`24 小時`、`7 天` 區間查詢與自動降採樣。
-- **Mock / 區網 MQTT 雙模式**：內建模擬器供離線開發與測試，切換 `DATA_SOURCE=mqtt` 即可直連區網裝置。
+## Features
+- **Real-Time Updates (SSE)**: Streams live power state, auto/night mode, fan speed, PM2.5 / PM10 readings, and connection status.
+- **Dual Filter Life & Air Quality Alerts**: Displays HEPA and carbon filter life separately (warning below 20%) and highlights PM2.5 levels above 35 µg/m³.
+- **Historical Trend Charts**: Persists throttled readings to SQLite (WAL mode) with `1h`, `24h`, and `7d` views plus automatic downsampling.
+- **Mock & Local MQTT Adapters**: Built-in simulator for offline development and testing; switch `DATA_SOURCE=mqtt` to connect directly to a device on your LAN.
 
-## 快速開始
+## Quick Start
 
 ```bash
 python3 -m venv .venv
@@ -21,35 +19,36 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-啟動服務（預設為 `mock` 模擬模式）：
+Start the server (defaults to `mock` mode):
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-打開瀏覽器訪問 `http://127.0.0.1:8000`。
+Open `http://127.0.0.1:8000` in your browser.
 
-## 連線真實 Dyson HJ10（區網 MQTT）
+## Connecting to a Real Dyson HJ10 (Local MQTT)
 
-1. 掃描區網找出 HJ10 的 IP 與序號：
+1. Discover the HJ10 IP address and serial number on your LAN:
    ```bash
    python scripts/discover_dyson.py 192.168.1.0/24
    ```
-2. 在本機安全取得區網 MQTT 密碼：
+2. Obtain your local MQTT password securely on your machine:
    ```bash
-   # 若機身沒有 Wi-Fi 密碼貼紙，需先安裝 libdyson-rest 透過 MyDyson OTP 登入取得
+   # If your device has no Wi-Fi password sticker, install libdyson-rest
+   # to fetch decrypted local credentials via a one-time MyDyson OTP login:
    pip install libdyson-rest
 
    python scripts/get_dyson_credentials.py
    ```
-3. 將 `DATA_SOURCE=mqtt`、`DYSON_IP`、`DYSON_SERIAL`、`DYSON_MQTT_PASSWORD` 填入 `.env` 後重新啟動服務。
+3. Set `DATA_SOURCE=mqtt`, `DYSON_IP`, `DYSON_SERIAL`, and `DYSON_MQTT_PASSWORD` in `.env`, then restart the server.
 
-## 執行測試
+## Running Tests
 
 ```bash
 pytest
 ```
 
-## 相關文件
-- 專案規格：[SPEC.md](SPEC.md)
-- AI 開發規範與護欄：[AGENTS.md](AGENTS.md)
+## Documentation
+- Project specification: [SPEC.md](SPEC.md)
+- AI development guardrails: [AGENTS.md](AGENTS.md)
