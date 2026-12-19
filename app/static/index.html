@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dyson HJ10 空氣品質觀測儀表板</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .container { max-width: 1024px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; font-weight: 600; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.online { background: var(--good); }
+    .dot.mock { background: var(--accent); }
+    .dot.offline { background: var(--danger); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+    .card.alert-danger {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
+    }
+    .card.alert-warn {
+      border-color: var(--warn);
+    }
+    .filter-row { margin-top: 8px; }
+    .filter-row-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      margin-bottom: 4px;
+    }
+    .label { font-size: 0.85rem; color: var(--muted); margin-bottom: 8px; }
+    .value { font-size: 2rem; font-weight: 700; line-height: 1.2; }
+    .sub { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--good);
+      transition: width 0.4s ease, background-color 0.4s ease;
+    }
+    .alert-text { color: var(--danger); font-weight: 600; }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .range-buttons { display: flex; gap: 8px; }
+    .range-buttons button {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .range-buttons button.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .chart-wrap { position: relative; height: 320px; }
+    footer {
+      margin-top: 16px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Dyson HJ10 觀測儀表板</h1>
+      <div class="badge">
+        <span id="status-dot" class="dot"></span>
+        <span id="status-text">連線中...</span>
+      </div>
+    </header>
+
+    <section class="grid">
+      <div class="card" id="pm25-card">
+        <div class="label">PM2.5</div>
+        <div class="value" id="pm25">--</div>
+        <div class="sub" id="pm25-level">空氣品質：--</div>
+        <div class="sub" id="pm10">PM10: --</div>
+      </div>
+
+      <div class="card">
+        <div class="label">運轉狀態</div>
+        <div class="value" id="power">--</div>
+        <div class="sub" id="modes">自動: -- / 睡眠: --</div>
+      </div>
+
+      <div class="card">
+        <div class="label">風速檔位</div>
+        <div class="value" id="fan-speed">--</div>
+        <div class="sub">唯讀觀測模式 (v1)</div>
+      </div>
+
+      <div class="card">
+        <div class="label">濾網剩餘壽命</div>
+        <div class="filter-row">
+          <div class="filter-row-head">
+            <span>HEPA 濾網</span>
+            <strong id="filter-life">--</strong>
+          </div>
+          <div class="progress-bar" style="margin-top: 4px;">
+            <div id="filter-bar" class="progress-fill"></div>
+          </div>
+        </div>
+        <div class="filter-row" style="margin-top: 12px;">
+          <div class="filter-row-head">
+            <span>活性碳濾網</span>
+            <strong id="carbon-life">--</strong>
+          </div>
+          <div class="progress-bar" style="margin-top: 4px;">
+            <div id="carbon-bar" class="progress-fill"></div>
+          </div>
+        </div>
+        <div class="sub" id="filter-hint">正常</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="chart-header">
+        <div class="label" style="margin: 0; font-size: 1rem; color: var(--text);">歷史趨勢（PM2.5 &amp; 風速）</div>
+        <div class="range-buttons">
+          <button data-range="1h">1 小時</button>
+          <button data-range="24h" class="active">24 小時</button>
+          <button data-range="7d">7 天</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </section>
+
+    <footer>最後更新：<span id="last-updated">--</span></footer>
+  </div>
+
+  <script>
+    const statusDot = document.getElementById("status-dot");
+    const statusText = document.getElementById("status-text");
+    const pm25Card = document.getElementById("pm25-card");
+    const pm25El = document.getElementById("pm25");
+    const pm25LevelEl = document.getElementById("pm25-level");
+    const pm10El = document.getElementById("pm10");
+    const powerEl = document.getElementById("power");
+    const modesEl = document.getElementById("modes");
+    const fanSpeedEl = document.getElementById("fan-speed");
+    const filterLifeEl = document.getElementById("filter-life");
+    const filterBarEl = document.getElementById("filter-bar");
+    const carbonLifeEl = document.getElementById("carbon-life");
+    const carbonBarEl = document.getElementById("carbon-bar");
+    const filterHintEl = document.getElementById("filter-hint");
+    const lastUpdatedEl = document.getElementById("last-updated");
+
+    let currentRange = "24h";
+    const ctx = document.getElementById("trendChart").getContext("2d");
+    const trendChart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: "PM2.5 (µg/m³)",
+            data: [],
+            borderColor: "#38bdf8",
+            backgroundColor: "rgba(56, 189, 248, 0.15)",
+            tension: 0.3,
+            yAxisID: "y",
+          },
+          {
+            label: "風速檔位",
+            data: [],
+            borderColor: "#a78bfa",
+            borderDash: [5, 5],
+            tension: 0.2,
+            yAxisID: "y1",
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { color: "#1e293b" } },
+          y: {
+            type: "linear",
+            position: "left",
+            title: { display: true, text: "PM2.5", color: "#94a3b8" },
+            ticks: { color: "#94a3b8" },
+            grid: { color: "#334155" },
+          },
+          y1: {
+            type: "linear",
+            position: "right",
+            min: 0,
+            max: 10,
+            title: { display: true, text: "風速", color: "#94a3b8" },
+            ticks: { color: "#94a3b8", stepSize: 2 },
+            grid: { drawOnChartArea: false },
+          },
+        },
+        plugins: { legend: { labels: { color: "#f8fafc" } } },
+      },
+    });
+
+    function formatTime(iso) {
+      if (!iso) return "--";
+      const d = new Date(iso);
+      return d.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    function updateFilterBar(valEl, barEl, pct) {
+      if (pct == null) {
+        valEl.textContent = "--";
+        barEl.style.width = "0%";
+        return;
+      }
+      valEl.textContent = `${pct}%`;
+      barEl.style.width = `${pct}%`;
+      if (pct < 20) {
+        barEl.style.backgroundColor = "var(--danger)";
+      } else if (pct < 40) {
+        barEl.style.backgroundColor = "var(--warn)";
+      } else {
+        barEl.style.backgroundColor = "var(--good)";
+      }
+    }
+
+    function renderSnapshot(data) {
+      statusDot.className = "dot " + (data.connection_status || "offline");
+      const statusMap = { online: "區網在線", mock: "模擬模式 (Mock)", offline: "裝置離線" };
+      statusText.textContent = statusMap[data.connection_status] || data.connection_status;
+
+      pm25El.textContent = data.pm25 != null ? `${data.pm25} µg/m³` : "--";
+      pm25Card.className = "card";
+      if (data.pm25 == null) {
+        pm25LevelEl.textContent = "空氣品質：--";
+        pm25LevelEl.className = "sub";
+      } else if (data.pm25 > 35) {
+        pm25Card.classList.add("alert-danger");
+        pm25LevelEl.textContent = "⚠️ PM2.5 超標警戒 (> 35)";
+        pm25LevelEl.className = "sub alert-text";
+      } else if (data.pm25 > 15) {
+        pm25Card.classList.add("alert-warn");
+        pm25LevelEl.textContent = "空氣品質：普通";
+        pm25LevelEl.className = "sub";
+      } else {
+        pm25LevelEl.textContent = "空氣品質：良好";
+        pm25LevelEl.className = "sub";
+      }
+      pm10El.textContent = `PM10: ${data.pm10 != null ? data.pm10 + " µg/m³" : "--"}`;
+
+      powerEl.textContent = data.power === true ? "運轉中" : data.power === false ? "已關機" : "--";
+      const autoTxt = data.auto_mode === true ? "開" : data.auto_mode === false ? "關" : "--";
+      const nightTxt = data.night_mode === true ? "開" : data.night_mode === false ? "關" : "--";
+      modesEl.textContent = `自動: ${autoTxt} / 睡眠: ${nightTxt}`;
+
+      fanSpeedEl.textContent = data.fan_speed ?? "--";
+
+      updateFilterBar(filterLifeEl, filterBarEl, data.filter_life_pct);
+      updateFilterBar(carbonLifeEl, carbonBarEl, data.carbon_filter_life_pct);
+
+      const lowAlerts = [];
+      if (data.filter_life_pct != null && data.filter_life_pct < 20) lowAlerts.push("HEPA");
+      if (data.carbon_filter_life_pct != null && data.carbon_filter_life_pct < 20) lowAlerts.push("活性碳");
+      if (lowAlerts.length > 0) {
+        filterHintEl.textContent = `${lowAlerts.join("、")} 濾網低於 20%，建議更換`;
+        filterHintEl.className = "sub alert-text";
+      } else if (data.filter_life_pct == null && data.carbon_filter_life_pct == null) {
+        filterHintEl.textContent = "尚無資料";
+        filterHintEl.className = "sub";
+      } else {
+        filterHintEl.textContent = "濾網狀態良好";
+        filterHintEl.className = "sub";
+      }
+
+      lastUpdatedEl.textContent = formatTime(data.recorded_at);
+    }
+
+    async function loadHistory(range) {
+      const res = await fetch(`/api/history?range=${encodeURIComponent(range)}`);
+      if (!res.ok) return;
+      const body = await res.json();
+      trendChart.data.labels = body.items.map((item) => formatTime(item.recorded_at));
+      trendChart.data.datasets[0].data = body.items.map((item) => item.pm25);
+      trendChart.data.datasets[1].data = body.items.map((item) => {
+        const n = Number(item.fan_speed);
+        return Number.isFinite(n) ? n : null;
+      });
+      trendChart.update();
+    }
+
+    document.querySelectorAll(".range-buttons button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".range-buttons button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentRange = btn.dataset.range;
+        loadHistory(currentRange);
+      });
+    });
+
+    // Connect SSE stream
+    const evtSource = new EventSource("/api/stream");
+    evtSource.onmessage = (event) => {
+      try {
+        renderSnapshot(JSON.parse(event.data));
+      } catch (err) {
+        console.error("Failed to parse SSE payload", err);
+      }
+    };
+    evtSource.onerror = () => {
+      statusDot.className = "dot offline";
+      statusText.textContent = "與後端連線中斷，重試中...";
+    };
+
+    loadHistory(currentRange);
+    setInterval(() => loadHistory(currentRange), 30000);
+  </script>
+</body>
+</html>
